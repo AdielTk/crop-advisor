@@ -146,7 +146,7 @@ Tested with Python 3.12 on Windows 11.
 
 I began with the multi-agent CrewAI course from DeepLearning.AI by Joe Moura. I then
 adapted the idea to agriculture: I designed the four agents and their
-roles, wrote the tasks and output format, added safety rules (no
+roles, wrote the tasks and output format, added safety rules (I insisted that there shouldn't be
 invented chemicals or dosages), built the interface and validation, and
 tested it myself.
 
