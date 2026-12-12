@@ -11,18 +11,19 @@ English or Twi.
 ![Interface with photo check](image_afterpic_upload/interface_twi_support.png)
 ## Contents
 
-- [Why I built this]
-- [How it works]
-- [v2: now it can look at the leaf (and write Twi)]
-- [How to run it]
-- [Where this started]
-- [v1 evaluation]
-- [The struggles, and what I learned]
-- [Limitations]
-- [What I plan to do next]
-- [Screenshots]
-- [Example outputs]
-- [About me]
+- [Why I built this](#why-i-built-this)
+- [How it works](#how-it-works)
+- [v2: now it can look at the leaf (and write Twi)](#v2-now-it-can-look-at-the-leaf-and-write-twi)
+- [How to run it](#how-to-run-it)
+- [Where this started](#where-this-started)
+- [v1 evaluation](#v1-evaluation)
+- [The struggles, and what I learned](#the-struggles-and-what-i-learned)
+- [Limitations](#limitations)
+- [What I plan to do next](#what-i-plan-to-do-next)
+- [Screenshots](#screenshots)
+- [Example outputs](#example-outputs)
+- [Credits](#credits)
+- [About me](#about-me)
 
 ## Why I built this
 
@@ -44,7 +45,7 @@ running a local model (llama3.2) through Ollama:
 
 The interface is built with Gradio and includes basic input validation.
 
-## v2: now it can look at the leaf (and  write Twi)
+## v2: now it can look at the leaf (and write Twi)
 
 v1 was text only: you typed the crop and symptoms and four AI agents
 worked it out. It worked, but it hallucinated disease names and believed
@@ -80,7 +81,7 @@ I took a ResNet18 that was already trained on ImageNet and trained it on
 the PlantVillage dataset (38 classes, 14 crops) on a free Kaggle GPU. First
 I trained only the last layer, then I unfroze the last block and
 fine-tuned it. The training notebook is in
-`notebooks/plantvillage_resnet18_training.ipynb`.
+[`notebook/plant_resnet18_training.ipynb`](notebook/plant_resnet18_training.ipynb).
 
 | Stage | Validation accuracy |
 |---|---|
@@ -94,7 +95,7 @@ Diseases that look alike are hard for people too.
 
 ### Where it broke
 
-- A healthy tomato photo from Wikimedia Commons [add author and licence]
+- A healthy tomato photo from Wikimedia Commons
   was classified as Tomato Yellow Leaf Curl Virus at 67% confidence. That
   is wrong, but it fell under my 70% threshold, so the app flagged it as
   unsure. This is exactly why the confidence check exists.
@@ -131,8 +132,7 @@ warning under every Twi answer.
 
 **Photo check:** the trained model file (`models/plant_resnet18_ft.pth`) is
 not in this repo because of its size. To make your own, run the training
-notebook in `notebooks/` [add a link to the Kaggle notebook if you publish
-it]. Without the model file, the app falls back to text only.
+notebook in `notebook/`. Without the model file, the app falls back to text only.
 
 **Twi:** set an environment variable named `KHAYA_API_KEY` in your terminal
 (PowerShell: `$env:KHAYA_API_KEY="your-key"`). You can get a key at
@@ -205,7 +205,8 @@ files right away.
 
 - A small local model (llama3.2, 3B) with unreliable specialist knowledge
 - No verified reference source, so errors can go unnoticed
-- Errors pass from one agent to the next,also had difficulty identifying crops when there was a mismatch with the picure and the name.
+- Errors pass from one agent to the next. The system also had difficulty when the photo and the
+  typed crop name did not match.
 - Inconsistent confidence, and no check that symptoms match the crop
   (the photo check adds a mismatch warning, but only for covered crops)
 - The photo classifier was trained on lab-style images and has not been
@@ -237,7 +238,10 @@ files right away.
 
 ![Result with photo check](image_afterpic_upload/healthymaize_twi_version.png)
 
-![Result in Twi](image_afterpic_upload/cornrust_pic.png) [I only inputed the picture of the leaf affected by corn rust and stated the part of the crop that was affected andd not the symptoms]
+![Result in Twi](image_afterpic_upload/cornrust_pic.png) 
+
+*For this test I only uploaded a photo of a leaf affected by corn rust and
+stated which part of the crop was affected, without describing the symptoms.*
 
 
 **v1 screenshots**
@@ -256,7 +260,6 @@ can see how each stage behaved:
 - [Cocoa: dark rotting patches on pods](examples/cocoa_test1.txt)
 - [Tomato: leaves curling with white powder](examples/tomato_test1.txt)
 - [Vague input: "plant looks sick"](examples/vague_test1.txt)
-- 
 
 ## Credits
 
@@ -264,7 +267,7 @@ can see how each stage behaved:
   (Kaggle upload by mohitsingh1804, derived from the original PlantVillage
   data). Check the dataset page for the licence.
 - [Khaya](https://translation.ghananlp.org) translation API by GhanaNLP
-- The CrewAI course by DeepLearning.AI[https://crewai.com]
+- The CrewAI course by DeepLearning.AI ([crewai.com](https://crewai.com))
   
 
 ## About me
