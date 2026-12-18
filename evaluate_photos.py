@@ -24,6 +24,7 @@ The results are printed and saved to evaluation_results.csv.
 """
 
 import csv
+import os
 import re
 import sys
 from collections import defaultdict
@@ -137,7 +138,8 @@ def main(photo_dir):
             top3 = [next(c for c in CLASSES
                          if pretty(c) == f"{r['crop']} - {r['disease']}")
                     for r in results]
-            unsure = top["confidence"] < CONF_THRESHOLD
+            # "Unsure" also covers the model answering "Other" (not a plant it knows)
+            unsure = top["confidence"] < CONF_THRESHOLD or top["crop"] == "Other"
             if expected == UNSUPPORTED:
                 correct, in_top3 = unsure, unsure
             else:
@@ -158,6 +160,7 @@ def main(photo_dir):
         sys.exit("No photos were tested.")
 
     report(rows)
+    print(f"\nModel tested: {os.environ.get('CROP_MODEL', 'models/plant_resnet18_ft.pth')}")
 
     out = Path("evaluation_results.csv")
     with out.open("w", newline="", encoding="utf-8") as fh:

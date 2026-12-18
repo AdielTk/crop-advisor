@@ -241,7 +241,8 @@ def run_crew(crop, symptoms, image, language):
                 results = classify_leaf(image)
                 note = describe_prediction(results)
                 top = results[0]
-                if crop.lower() not in top["crop"].lower() and top["confidence"] >= 0.70:
+                if (top["crop"] != "Other" and crop.lower() not in top["crop"].lower()
+                        and top["confidence"] >= 0.70):
                     note += (" WARNING: the photo looks like a different crop "
                              f"({top['crop']}) than the one entered ({crop}).")
                 photo_analysis = note

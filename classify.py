@@ -1,9 +1,12 @@
+import os
+
 import numpy as np
 import torch, torch.nn as nn
 import torch.nn.functional as F
 from PIL import Image
 
-MODEL_PATH = "models/plant_resnet18_ft.pth"
+# Set CROP_MODEL to use another model file, e.g. models/plant_resnet18_field.pth
+MODEL_PATH = os.environ.get("CROP_MODEL", "models/plant_resnet18_ft.pth")
 CONF_THRESHOLD = 0.70   # tune after testing on outside photos
 
 
@@ -50,13 +53,18 @@ CLASSES = _ckpt["classes"]
 _model = ResNet18(len(CLASSES))
 _model.load_state_dict(_ckpt["model"])
 _model.eval()
+# Newer models save the image size and a temperature that makes the
+# confidence numbers more honest. Older models: 128 pixels, no change.
+IMG_SIZE = _ckpt.get("img_size", 128)
+TEMPERATURE = _ckpt.get("temperature", 1.0)
+OTHER_CROP = "Other"  # the "not a plant I know" class, if the model has one
 
 _MEAN = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
 _STD = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
 
 
 def _prep(img):
-    img = img.convert("RGB").resize((128, 128), Image.BILINEAR)
+    img = img.convert("RGB").resize((IMG_SIZE, IMG_SIZE), Image.BILINEAR)
     x = torch.from_numpy(np.asarray(img, dtype=np.float32) / 255.0).permute(2, 0, 1)
     return ((x - _MEAN) / _STD).unsqueeze(0)
 
@@ -66,13 +74,14 @@ def _clean(name):
 
 
 def crop_supported(crop):
-    crops = [_clean(c.split("___")[0]).lower() for c in CLASSES]
+    crops = [_clean(c.split("___")[0]).lower() for c in CLASSES
+             if not c.startswith(OTHER_CROP + "___")]
     return any(crop.lower().strip() in c for c in crops)
 
 
 def classify_leaf(image, top_k=3):
     with torch.no_grad():
-        probs = torch.softmax(_model(_prep(image)), 1)[0]
+        probs = torch.softmax(_model(_prep(image)) / TEMPERATURE, 1)[0]
     top = probs.topk(top_k)
     out = []
     for p, i in zip(top.values.tolist(), top.indices.tolist()):
@@ -84,6 +93,10 @@ def classify_leaf(image, top_k=3):
 
 def describe_prediction(results):
     top = results[0]
+    if top["crop"] == OTHER_CROP:
+        return ("The photo classifier thinks this is NOT one of the plants it "
+                f"knows ({top['confidence']:.0%}). Do not rely on the photo; "
+                "use the symptom description instead.")
     if top["confidence"] < CONF_THRESHOLD:
         return ("The photo classifier is NOT confident about this image "
                 f"(best guess {top['crop']} - {top['disease']}, {top['confidence']:.0%}). "
