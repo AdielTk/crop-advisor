@@ -57,7 +57,7 @@ anything I typed. So I upgraded it. The original is still in
 | Input | crop and text symptoms | adds an optional leaf photo and a language choice |
 | Agents | 4 | 4 (the photo result is passed to the Identifier as a hint) |
 | Extras | none | image classifier, confidence check, crop mismatch warning, Twi translation |
-| Known issues | hallucinated names, accepts impossible inputs | photo model unproven on real field photos, Twi not yet checked by a native speaker |
+| Known issues | hallucinated names, accepts impossible inputs | photo model gets only 13% right on real-world photos (see below), Twi not yet checked by a native speaker |
 
 ### What's new
 
@@ -100,9 +100,8 @@ Diseases that look alike are hard for people too.
   is wrong, but it fell under my 70% threshold, so the app flagged it as
   unsure. This is exactly why the confidence check exists.
 - 97.6% looks great, but PlantVillage photos are single leaves on plain
-  backgrounds. Real farm photos are messier, so I do not trust that number
-  in the field yet. I tested only 2 outside photos, which is too few to
-  report a real field accuracy.
+  backgrounds. Real farm photos are messier. When I tested it on real
+  photos, it got only 13% right (see the next section).
 - The classifier only knows its 38 classes and will always pick one. It
   has no "none of the above" option.
 - **No cassava, cocoa, yam or plantain**, which matter a lot in Ghana. The
@@ -110,6 +109,65 @@ Diseases that look alike are hard for people too.
 - Windows Smart App Control blocked part of `torchvision`, so for the app
   I rewrote the ResNet18 in plain PyTorch. It loads the same trained
   weights.
+
+### Real-world test: 97.6% in the lab, 13% outside it
+
+To find out how the photo model does on photos that don't look like
+PlantVillage, I collected 55 photos from Wikimedia Commons: real leaves
+and plants outdoors, with other leaves, stems, soil and shadows in the
+frame. I sorted them into folders by crop and disease and checked each
+label. None of these photos were used for training.
+
+`evaluate_photos.py` runs the model on every photo and compares its answer
+with the folder name. You can run it on your own photos:
+`python evaluate_photos.py path/to/photo/folders`
+
+| | PlantVillage validation | Real-world photos |
+|---|---|---|
+| Top answer correct | 97.6% | **13%** (7 of 53) |
+| Correct answer in the top 3 | not measured | 21% (11 of 53) |
+| Wrong answers the 70% check flagged as unsure | not measured | 37% (17 of 46) |
+| Wrong answers given with 70% confidence or more | not measured | **63%** (29 of 46) |
+
+The 53 photos are of crops and diseases the model knows. I also tested 2
+photos of a grass disease it doesn't know: it named a maize class for
+both, at 83% and 99% confidence.
+
+| Folder | Correct |
+|---|---|
+| Maize common rust | 1 of 3 |
+| Maize gray leaf spot | 1 of 1 |
+| Maize Northern Leaf Blight | 0 of 2 |
+| Pepper healthy | 0 of 7 |
+| Potato late blight | 1 of 7 |
+| Tomato healthy | 0 of 15 |
+| Tomato early blight | 1 of 5 |
+| Tomato late blight | 3 of 8 |
+| Tomato Septoria leaf spot | 0 of 5 |
+
+What I learned from the mistakes:
+
+- **"Strawberry leaf scorch" is the model's default answer.** It gave this
+  answer for 20 of the 46 mistakes, for peppers, tomatoes, potatoes and
+  maize, often at 97–100% confidence. Earlier it called an orange leaf a
+  strawberry too. When a photo doesn't look like PlantVillage, it falls
+  back to this class.
+- **The confidence check is not enough.** Most wrong answers were
+  confident, many above 95%, so a higher threshold would not catch them.
+  The model doesn't know when it doesn't know.
+- **Whole-plant photos fail.** All 15 healthy tomato photos were wrong.
+  Most show whole plants or seedling trays, but the model only ever saw
+  one leaf at a time.
+- **It sometimes gets the crop right but not the disease.** Potato late
+  blight was often called tomato late blight, and maize rust was called
+  another maize disease.
+
+Why: the model was trained only on PlantVillage, at 128×128 pixels, with
+horizontal flips as the only augmentation. It learned what PlantVillage
+photos look like, not what diseased leaves look like in a field. My next
+step is to retrain it with real field photos, stronger augmentation, a
+larger image size and an "other" class, then rerun this same test to
+measure the difference.
 
 ### Twi: read this before trusting it
 
@@ -138,6 +196,11 @@ notebook in `notebook/`. Without the model file, the app falls back to text only
 (PowerShell: `$env:KHAYA_API_KEY="your-key"`). You can get a key at
 [translation.ghananlp.org](https://translation.ghananlp.org). Never put the
 key in the code. The key is needed only for the Twi option.
+
+**Test the photo model on real photos:** put photos in folders named after
+what they show (for example `corn_rust` or `tomato_healthy`), then run
+`python evaluate_photos.py path/to/photo/folders`. It prints the results
+and saves them to `evaluation_results.csv`.
 
 Answers can take a few minutes because the model runs on my own laptop.
 Tested with Python 3.12 on Windows 11.
@@ -197,6 +260,11 @@ reached 97.6% on its own dataset, yet a real photo of healthy tomato
 leaves confused it. I learned to look at where a model fails, and to
 report it, instead of quoting only the headline number.
 
+**Labels can be wrong too.** I had a folder named "gray leaf spot" for
+tomato, but the photos in it were maize gray leaf spot and a grass disease
+with the same common name. I now check the scientific name on every photo
+before I trust its label.
+
 **Losing work.** I lost a trained model once because Kaggle clears its
 working files when a session ends. Now I download and back up important
 files right away.
@@ -209,8 +277,8 @@ files right away.
   typed crop name did not match.
 - Inconsistent confidence, and no check that symptoms match the crop
   (the photo check adds a mismatch warning, but only for covered crops)
-- The photo classifier was trained on lab-style images and has not been
-  properly tested on real field photos
+- The photo classifier was trained on lab-style images and gets only 13%
+  right on real-world photos, often with high confidence
 - The classifier covers only 38 classes in 14 crops. It does not cover
   cassava, cocoa, yam or plantain, and it has no "none of the above"
 - Twi is machine-translated and not yet verified by a native speaker
@@ -220,8 +288,10 @@ files right away.
 
 ## What I plan to do next
 
-- Test the photo classifier on real field photos (including my own) and
-  report the gap
+- Retrain the photo classifier with real field photos (PlantDoc), stronger
+  augmentation, 224×224 images and an "other" class, then rerun the
+  real-world test to measure the improvement
+- Add my own photos from farms to the real-world test
 - Add a verified reference file (FAO/CABI/MoFA guidance) and restrict
   agents to it
 - Make the system check that symptoms fit the crop and cap confidence on
