@@ -41,40 +41,48 @@ MANUAL_LABELS = {}
 IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 UNSUPPORTED = "unsupported"
 
-# Words that mean the same crop.
-SYNONYMS = {"maize": "corn", "pepper": "pepper", "bell": "pepper"}
-# Words too common to help tell diseases apart.
+# Words too common to help tell crops or diseases apart.
 IGNORE = {"leaf", "leaves", "disease", "diseased", "plant", "the", "of", "and",
           "including", "sour", "virus", "photo", "photos", "img", "images"}
 
 
 def words(text):
-    found = re.findall(r"[a-z]+", text.lower())
-    return {SYNONYMS.get(w, w) for w in found if w not in IGNORE}
+    return {w for w in re.findall(r"[a-z]+", text.lower())
+            if w not in IGNORE and len(w) >= 3}
+
+
+def mentions(folder, word):
+    """True if the folder name contains the word. Works with joined words
+    ("tomatoearly"), plurals ("tomatoes") and a missing last letter ("tomat")."""
+    letters = re.sub(r"[^a-z]", "", folder.lower())
+    if word in letters:
+        return True
+    return any(len(part) >= 4 and word.startswith(part)
+               for part in re.findall(r"[a-z]+", folder.lower()))
 
 
 def match_folder(folder):
-    """Return the class a folder name means, or UNSUPPORTED."""
+    """Return the class a folder name means, None if unclear, or UNSUPPORTED."""
     if folder in MANUAL_LABELS:
         return MANUAL_LABELS[folder]
-    folder_words = words(folder)
 
-    # Only classes for the same crop.
+    # Only classes for the crop the folder names.
     candidates = []
     for name in CLASSES:
         crop, _, disease = name.partition("___")
-        if words(crop) & folder_words:
-            candidates.append((name, words(disease)))
+        crop_words = words(crop)
+        if any(mentions(folder, w) for w in crop_words):
+            candidates.append((name, words(disease) - crop_words))
     if not candidates:
         return UNSUPPORTED
 
-    if "healthy" in folder_words:
+    if mentions(folder, "healthy"):
         healthy = [n for n, d in candidates if "healthy" in d]
         return healthy[0] if healthy else UNSUPPORTED
 
     # The disease that shares the most words with the folder name.
-    scored = sorted(((len(d & folder_words), n) for n, d in candidates
-                     if "healthy" not in d), reverse=True)
+    scored = sorted(((sum(mentions(folder, w) for w in d), n)
+                     for n, d in candidates if "healthy" not in d), reverse=True)
     if not scored or scored[0][0] == 0:
         return UNSUPPORTED
     if len(scored) > 1 and scored[0][0] == scored[1][0]:
@@ -196,9 +204,9 @@ def report(rows):
         print("\nMistakes:")
         for r in sorted(mistakes, key=lambda r: -r["confidence"]):
             flag = "unsure" if r["unsure"] else "CONFIDENT"
-            name = f"{r['folder']}/{r['file']}"
-            print(f"  {name[:40]:<40} expected {r['expected']:<32} "
-                  f"got {r['predicted']} ({r['confidence']:.0%}, {flag})")
+            print(f"  {r['folder']}/{r['file'][:45]}")
+            print(f"      expected {r['expected']}")
+            print(f"      got      {r['predicted']} ({r['confidence']:.0%}, {flag})")
 
 
 if __name__ == "__main__":
